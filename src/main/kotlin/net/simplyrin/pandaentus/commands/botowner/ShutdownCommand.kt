@@ -37,7 +37,8 @@ class ShutdownCommand : BaseCommand() {
 	override fun execute(instance: PandaEntus, event: PandaMessageEvent, args: Array<String>) {
 		event.channel.sendMessage(":wave:").complete()
 
-		exitProcess(0)
+		// 意図した停止なので、再起動しない終了コードにする (systemd の RestartPreventExitStatus)
+		exitProcess(PandaEntus.STOP_EXIT_CODE)
 	}
 
 }

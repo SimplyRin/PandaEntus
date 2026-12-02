@@ -66,8 +66,10 @@ import net.simplyrin.pandaentus.coefont.CoeFontClient
 import net.simplyrin.pandaentus.coefont.CoeFontLimiter
 import net.simplyrin.pandaentus.commands.botowner.RestartCommand
 import net.simplyrin.pandaentus.tools.AutoUpdater
+import net.simplyrin.pandaentus.tools.ConsoleCommands
 import net.simplyrin.pandaentus.tools.ExternalTools
 import net.simplyrin.pandaentus.tools.LogCompressor
+import net.simplyrin.pandaentus.tools.PandaConsoleHandler
 import net.simplyrin.pandaentus.tts.TtsManager
 import net.simplyrin.pandaentus.utils.DataMigration
 import net.simplyrin.pandaentus.utils.PoolItems
@@ -100,6 +102,12 @@ class PandaEntus {
 	companion object {
 
 		const val BOT_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/95.0.4638.54 Safari/537.36"
+
+		/**
+		 * 意図して停止 (!shutdown / コンソールの /stop) したときの終了コード。
+		 * systemd では、RestartPreventExitStatus に設定すると、この終了コードのときだけ再起動されない
+		 */
+		const val STOP_EXIT_CODE = 100
 
 		@JvmStatic
 		fun main(args: Array<String>) {
@@ -413,6 +421,14 @@ class PandaEntus {
 		// 深夜に PandaEntus 自身のアップデートを確認して、あれば更新して再起動する
 		this.autoUpdater = AutoUpdater(this)
 		this.autoUpdater.start()
+
+		// コンソール (標準入力) から /update /restart /stop などを実行できるようにする
+		if (!this.config.contains("Console.Enabled")) {
+			this.config.set("Console.Enabled", true)
+		}
+		if (this.config.getBoolean("Console.Enabled", true)) {
+			ConsoleCommands(PandaConsoleHandler(this)).start()
+		}
 
 		this.jda.presence.setActivity(Activity.playing("🐼"))
 

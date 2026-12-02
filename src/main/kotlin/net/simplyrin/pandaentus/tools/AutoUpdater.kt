@@ -8,6 +8,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 import net.simplyrin.pandaentus.PandaEntus
 import net.simplyrin.pandaentus.utils.Version
@@ -36,6 +37,8 @@ class AutoUpdater(private val instance: PandaEntus) {
 		private const val PENDING_KEY = "AutoUpdate.Pending"
 
 	}
+
+	private val checking = AtomicBoolean(false)
 
 	private val scheduler = Executors.newSingleThreadScheduledExecutor { runnable ->
 		Thread(runnable, "auto-updater").apply { isDaemon = true }
@@ -109,7 +112,24 @@ class AutoUpdater(private val instance: PandaEntus) {
 		}, Duration.between(now, next).toMillis().coerceAtLeast(1000L), TimeUnit.MILLISECONDS)
 	}
 
-	private fun check() {
+	/**
+	 * 最新のバージョンを確認して、新しいものがあれば更新して再起動する。(毎日の自動アップデートと、コンソールの /update から)
+	 * すでに確認している最中なら、何もしない。
+	 */
+	fun check() {
+		if (!this.checking.compareAndSet(false, true)) {
+			println("[AutoUpdate] すでにアップデートを確認しています。")
+			return
+		}
+
+		try {
+			this.doCheck()
+		} finally {
+			this.checking.set(false)
+		}
+	}
+
+	private fun doCheck() {
 		val release = Updater.getLatestRelease()
 		if (release == null) {
 			this.fail("アップデートの確認に失敗しました。(GitHub に接続できませんでした)")
