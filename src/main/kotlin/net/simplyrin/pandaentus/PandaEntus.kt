@@ -68,7 +68,6 @@ import net.simplyrin.pandaentus.commands.botowner.RestartCommand
 import net.simplyrin.pandaentus.tools.AutoUpdater
 import net.simplyrin.pandaentus.tools.ConsoleCommands
 import net.simplyrin.pandaentus.tools.ExternalTools
-import net.simplyrin.pandaentus.tools.LogCompressor
 import net.simplyrin.pandaentus.tools.PandaConsoleHandler
 import net.simplyrin.pandaentus.tts.TtsManager
 import net.simplyrin.pandaentus.utils.DataMigration
@@ -277,8 +276,16 @@ class PandaEntus {
 			this.config.set("Bot.Restart-Script", RestartCommand.defaultScript())
 		}
 
-		// 古いログ (logs/*.log) を圧縮する。起動を遅らせないように、別のスレッドで行う
-		LogCompressor.start(this.config)
+		// 古いログ (logs フォルダの *.log) を gzip で圧縮する。起動を遅らせないように、RinStream が別のスレッドで行う
+		if (!this.config.contains("LogCompress.Enabled")) {
+			this.config.set("LogCompress.Enabled", true)
+		}
+		if (!this.config.contains("LogCompress.Days")) {
+			this.config.set("LogCompress.Days", 1)
+		}
+		if (this.config.getBoolean("LogCompress.Enabled", true)) {
+			rinStream.compressOldLogs(this.config.getInt("LogCompress.Days", 1))
+		}
 
 		this.timeManager = TimeManager(this)
 		this.poolItems = PoolItems(this)
