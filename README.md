@@ -37,7 +37,32 @@ Bot を起動したコンソール (標準入力) に入力して、操作でき
 - `/update` は、GitHub Actions でビルドした jar を使っているときだけ動きます。再起動は `Bot.Restart-Script` で行います。
 - `config.yml` の `Console.Enabled: false` で、コンソールコマンドを止められます (既定は `true`)。
 - `!shutdown` と `/stop` は、終了コード `100` で終了します。systemd で動かしているときは、unit に `RestartPreventExitStatus=100` を書くと、この停止のときだけ再起動されません。
-- systemd など、標準入力が使えない環境では、コンソールコマンドは使えません (起動時に 1 行、ログに出ます)。
+- 標準入力が使えない環境では、コンソールコマンドは使えません (起動時に 1 行、ログに出ます)。
+- 1 秒間に 50 行を超える入力があったときは、Bot 自身の出力が入力に戻っているとみなして、コンソールコマンドを止めます。
+- systemd で使うときは、FIFO を入力にします。`StandardInput=socket` にすると、`StandardOutput` の既定が入力と同じ FIFO になって、ログが入力に戻ってしまうので、**必ず `StandardOutput=journal` と `StandardError=journal` を指定してください。**
+
+```ini
+# pandaentus.socket
+[Socket]
+ListenFIFO=/run/pandaentus.fifo
+SocketUser=pandaentus
+SocketGroup=pandaentus
+SocketMode=0620
+
+# pandaentus.service
+[Unit]
+Requires=pandaentus.socket
+After=pandaentus.socket
+[Service]
+Sockets=pandaentus.socket
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+Restart=always
+RestartPreventExitStatus=100
+```
+
+`echo /update > /run/pandaentus.fifo` のように書き込むと、コンソールコマンドになります。結果は `journalctl -u pandaentus` に出ます。
 
 # ログの圧縮
 起動するたびに、1 日以上更新されていない古いログ (`logs/*.log`) を gzip で圧縮して、`logs/*.log.gz` にします。今日のログは圧縮しません。

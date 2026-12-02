@@ -21,6 +21,16 @@ import net.simplyrin.pandaentus.utils.Version
  */
 class ConsoleCommands(private val handler: Handler) {
 
+	companion object {
+
+		/**
+		 * 1 秒間に読み込める行数の上限。これを超えるのは、人が打ったのではなく、
+		 * Bot 自身の出力が標準入力に戻ってきている (systemd で StandardOutput が入力と同じになっているなど) ので、止める
+		 */
+		const val MAX_LINES_PER_SECOND = 50
+
+	}
+
 	/**
 	 * コマンドの実際の処理
 	 */
@@ -48,9 +58,23 @@ class ConsoleCommands(private val handler: Handler) {
 
 	private fun read(input: InputStream) {
 		val reader = BufferedReader(InputStreamReader(input, StandardCharsets.UTF_8))
+		var windowStart = System.currentTimeMillis()
+		var count = 0
 		try {
 			while (true) {
 				val line = reader.readLine() ?: break
+
+				val now = System.currentTimeMillis()
+				if (now - windowStart >= 1000) {
+					windowStart = now
+					count = 0
+				}
+				if (++count > MAX_LINES_PER_SECOND) {
+					println("[Console] 入力が多すぎるため、コンソールコマンドを止めます。" +
+						"標準出力が標準入力につながっていないか確認してください。(systemd では StandardOutput=journal を指定します)")
+					return
+				}
+
 				try {
 					this.execute(line)
 				} catch (e: Exception) {
