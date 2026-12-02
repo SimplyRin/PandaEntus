@@ -67,6 +67,7 @@ import net.simplyrin.pandaentus.coefont.CoeFontLimiter
 import net.simplyrin.pandaentus.commands.botowner.RestartCommand
 import net.simplyrin.pandaentus.tools.AutoUpdater
 import net.simplyrin.pandaentus.tools.ExternalTools
+import net.simplyrin.pandaentus.tools.LogCompressor
 import net.simplyrin.pandaentus.tts.TtsManager
 import net.simplyrin.pandaentus.utils.DataMigration
 import net.simplyrin.pandaentus.utils.PoolItems
@@ -267,6 +268,9 @@ class PandaEntus {
 		if (this.config.getString("Bot.Restart-Script", null) == null) {
 			this.config.set("Bot.Restart-Script", RestartCommand.defaultScript())
 		}
+
+		// 古いログ (logs/*.log) を圧縮する。起動を遅らせないように、別のスレッドで行う
+		LogCompressor.start(this.config)
 
 		this.timeManager = TimeManager(this)
 		this.poolItems = PoolItems(this)
