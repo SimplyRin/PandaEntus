@@ -2317,8 +2317,8 @@ dependencies = [
 
 [[package]]
 name = "ojichat"
-version = "0.1.0"
-source = "git+https://github.com/SimplyRin/ojichat-rs#d64add916f4697d23db8564a50bd87dd2c30db3f"
+version = "1.0.0"
+source = "git+https://github.com/SimplyRin/ojichat-rs#29d132e508eb44d5f9ffc563161d1f2066dfcdad"
 dependencies = [
  "rand 0.9.5",
  "regex",
@@ -2906,7 +2906,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash",
  "rustls 0.23.48",
- "socket2 0.6.5",
+ "socket2 0.5.10",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -2944,7 +2944,7 @@ dependencies = [
  "cfg_aliases",
  "libc",
  "once_cell",
- "socket2 0.6.5",
+ "socket2 0.5.10",
  "tracing",
  "windows-sys 0.61.2",
 ]
@@ -4703,8 +4703,8 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "tts-rs"
-version = "0.1.0"
-source = "git+https://github.com/SimplyRin/tts-rs#a146f6bb94951de44c82dff1646fb08cfb524807"
+version = "1.0.0"
+source = "git+https://github.com/SimplyRin/tts-rs#31112d11f6a3dcfa9895414b9e48dfaaedbb8976"
 dependencies = [
  "encoding_rs",
  "regex",
