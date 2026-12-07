@@ -64,7 +64,8 @@ impl Command for Version {
         message += &format!("  ユーザー数: {users}\n\n");
         message += "バージョン情報:\n";
         message += &format!("  Rust: {}\n", RUSTC_VERSION.trim_start_matches("rustc "));
-        message += &format!("  PandaEntus: {VERSION}, Build Time: {BUILD_TIME}, Git: {}\n", if GIT_SHA.is_empty() { "unknown" } else { GIT_SHA });
+        let build = if BUILD_NUMBER.is_empty() { String::new() } else { format!(" (v{BUILD_NUMBER})") };
+        message += &format!("  PandaEntus: {VERSION}{build}, Build Time: {BUILD_TIME}, Git: {}\n", if GIT_SHA.is_empty() { "unknown" } else { GIT_SHA });
         message += &format!("  serenity: {SERENITY_VERSION}\n");
         message += &format!("  songbird: {SONGBIRD_VERSION}");
         message += "```";

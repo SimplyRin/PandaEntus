@@ -57,7 +57,7 @@ async fn run(log: rinstream::Logger) -> anyhow::Result<()> {
         tracing::info!("あなたは現在開発者ビルドを使用しています。");
     }
     tracing::info!("Loading files...");
-    tracing::info!("Build-Version: {}", version::BUILD_TIME);
+    tracing::info!("Build-Version: {}{}", version::BUILD_TIME, if version::BUILD_NUMBER.is_empty() { String::new() } else { format!(" (v{})", version::BUILD_NUMBER) });
 
     let config = load_config("config.yml", |c| {
         c.set("Token", "BOT_TOKEN_HERE");
@@ -154,6 +154,8 @@ async fn run(log: rinstream::Logger) -> anyhow::Result<()> {
 
     // yt-dlp と ffmpeg の用意と、定期的な更新
     tools.start();
+    // 毎日、アップデートを確認する
+    system::auto_update::start(app.clone());
     app.tts.start_worker(app.clone());
     // コンソール (標準入力) から /restart /stop などを実行できるようにする
     if config.get_bool("Console.Enabled", true) {

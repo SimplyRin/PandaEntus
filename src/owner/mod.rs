@@ -14,6 +14,7 @@ mod restart;
 mod send_chat;
 mod set_game;
 mod shutdown;
+mod update;
 
 pub fn commands() -> Vec<Arc<dyn Command>> {
     vec![
@@ -27,6 +28,7 @@ pub fn commands() -> Vec<Arc<dyn Command>> {
         Arc::new(outen_master::OutenMaster),
         Arc::new(restart::Restart),
         Arc::new(shutdown::Shutdown),
+        Arc::new(update::Update),
     ]
 }
 

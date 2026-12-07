@@ -108,6 +108,22 @@ impl App {
         self.exit(STOP_EXIT_CODE)
     }
 
+    /// Bot オーナー全員の DM にメッセージを送る。送れなかった相手がいても、残りには送る
+    pub async fn notify_bot_owners(&self, message: &str) {
+        for id in self.bot_owners() {
+            let Ok(id) = id.parse::<u64>() else { continue };
+            let result: Result<(), serenity::Error> = async {
+                let channel = UserId::new(id).create_dm_channel(self.http()).await?;
+                channel.id.say(self.http(), message).await?;
+                Ok(())
+            }
+            .await;
+            if let Err(e) = result {
+                tracing::warn!("[Notify] Bot オーナー ({id}) の DM に送れませんでした: {e}");
+            }
+        }
+    }
+
     /// エラーの内容を Bot オーナーの DM にファイルで送る
     pub async fn post_error(&self, error: &str) {
         for id in self.bot_owners() {

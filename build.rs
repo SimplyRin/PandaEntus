@@ -24,6 +24,9 @@ fn main() {
     });
     println!("cargo:rustc-env=GIT_SHA={}", sha.unwrap_or_default());
 
+    // GitHub Actions でビルドしたときだけ、ビルド番号 (リリースのタグの v123 の 123) が環境変数で渡される
+    println!("cargo:rustc-env=BUILD_NUMBER={}", std::env::var("BUILD_NUMBER").unwrap_or_default().trim());
+
     let lock = std::fs::read_to_string("Cargo.lock").unwrap_or_default();
     println!("cargo:rustc-env=SERENITY_VERSION={}", lock_version(&lock, "serenity"));
     println!("cargo:rustc-env=SONGBIRD_VERSION={}", lock_version(&lock, "songbird"));
@@ -32,4 +35,5 @@ fn main() {
     println!("cargo:rerun-if-changed=Cargo.lock");
     println!("cargo:rerun-if-changed=.git/HEAD");
     println!("cargo:rerun-if-env-changed=SHA");
+    println!("cargo:rerun-if-env-changed=BUILD_NUMBER");
 }

@@ -22,8 +22,11 @@ jobs:
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y cmake
 
+      # ビルド番号は、Java / Kotlin 版 (v228 まで) の続きから数える
       - name: Set outputs
-        run: echo "SHA=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
+        run: |
+          echo "SHA=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
+          echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 228))" >> $GITHUB_ENV
 
       - name: Test
         run: cargo test --release
@@ -41,8 +44,8 @@ jobs:
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "v${{ github.run_number }}"
-          name: "v${{ github.run_number }}"
+          tag_name: "v${{ env.BUILD_NUMBER }}"
+          name: "v${{ env.BUILD_NUMBER }}"
           prerelease: true
           files: |
             dist/pandaentus-linux-x86_64

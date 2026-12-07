@@ -42,10 +42,10 @@ const YT_DLP_RETRY_MILLIS: i64 = 60 * 60 * 1000;
 /// 展開するファイルの大きさの上限 (壊れたアーカイブでディスクを使い切らないようにする)
 const MAX_EXTRACT_SIZE: u64 = 1024 * 1024 * 1024;
 
-struct Asset {
-    name: String,
-    url: String,
-    sha256: Option<String>,
+pub(crate) struct Asset {
+    pub(crate) name: String,
+    pub(crate) url: String,
+    pub(crate) sha256: Option<String>,
     updated_at: String,
 }
 
@@ -367,7 +367,7 @@ impl Tools {
         Ok(response.json().await?)
     }
 
-    fn assets(release: &Json) -> Vec<Asset> {
+    pub(crate) fn assets(release: &Json) -> Vec<Asset> {
         release["assets"]
             .as_array()
             .map(|assets| {
@@ -386,31 +386,36 @@ impl Tools {
 
     /// asset を output に保存する。SHA-256 が一致しなければエラー。
     async fn download(&self, asset: &Asset, output: &Path) -> Result<()> {
-        if !asset.url.starts_with(DOWNLOAD_PREFIX) {
-            bail!("想定していないダウンロード元です: {}", asset.url);
-        }
-        let expected = asset.sha256.clone().ok_or_else(|| anyhow!("{} の SHA-256 を取得できませんでした。", asset.name))?;
-        let response = self.client.get(&asset.url).timeout(Duration::from_secs(30 * 60)).send().await?;
-        if !response.status().is_success() {
-            bail!("ダウンロードに失敗しました。(HTTP {})", response.status().as_u16());
-        }
-        let mut file = tokio::fs::File::create(output).await?;
-        let mut hasher = Sha256::new();
-        let mut stream = response.bytes_stream();
-        while let Some(chunk) = stream.next().await {
-            let chunk = chunk?;
-            hasher.update(&chunk);
-            file.write_all(&chunk).await?;
-        }
-        file.flush().await?;
-        drop(file);
-        let actual = hex::encode(hasher.finalize());
-        if !actual.eq_ignore_ascii_case(&expected) {
-            let _ = tokio::fs::remove_file(output).await;
-            bail!("{} の SHA-256 が一致しません。", asset.name);
-        }
-        Ok(())
+        download_asset(&self.client, asset, output, DOWNLOAD_PREFIX).await
     }
+}
+
+/// asset を output に保存する。`prefix` で始まらないダウンロード元と、SHA-256 が一致しないファイルはエラー。
+pub(crate) async fn download_asset(client: &reqwest::Client, asset: &Asset, output: &Path, prefix: &str) -> Result<()> {
+    if !asset.url.starts_with(prefix) {
+        bail!("想定していないダウンロード元です: {}", asset.url);
+    }
+    let expected = asset.sha256.clone().ok_or_else(|| anyhow!("{} の SHA-256 を取得できませんでした。", asset.name))?;
+    let response = client.get(&asset.url).timeout(Duration::from_secs(30 * 60)).send().await?;
+    if !response.status().is_success() {
+        bail!("ダウンロードに失敗しました。(HTTP {})", response.status().as_u16());
+    }
+    let mut file = tokio::fs::File::create(output).await?;
+    let mut hasher = Sha256::new();
+    let mut stream = response.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk?;
+        hasher.update(&chunk);
+        file.write_all(&chunk).await?;
+    }
+    file.flush().await?;
+    drop(file);
+    let actual = hex::encode(hasher.finalize());
+    if !actual.eq_ignore_ascii_case(&expected) {
+        let _ = tokio::fs::remove_file(output).await;
+        bail!("{} の SHA-256 が一致しません。", asset.name);
+    }
+    Ok(())
 }
 
 /// source を実行できる状態にして、target に置き換える。
