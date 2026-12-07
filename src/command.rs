@@ -1,7 +1,9 @@
 //! コマンドの定義。
 
 use crate::ctx::Ctx;
+use crate::{activity, fun, games, info, media, music, owner, poll, tts, voice};
 use async_trait::async_trait;
+use std::sync::Arc;
 use serenity::builder::CreateCommand;
 
 /// コマンド名の照合方法
@@ -69,4 +71,20 @@ pub trait Command: Send + Sync {
     }
 
     async fn execute(&self, ctx: &Ctx, args: &[String]);
+}
+
+/// 全てのコマンド
+pub fn all() -> Vec<Arc<dyn Command>> {
+    let mut commands: Vec<Arc<dyn Command>> = Vec::new();
+    commands.extend(fun::commands());
+    commands.extend(info::commands());
+    commands.extend(poll::commands());
+    commands.extend(media::commands());
+    commands.extend(music::commands());
+    commands.extend(tts::commands());
+    commands.extend(games::commands());
+    commands.extend(activity::commands());
+    commands.extend(voice::commands());
+    commands.extend(owner::commands());
+    commands
 }

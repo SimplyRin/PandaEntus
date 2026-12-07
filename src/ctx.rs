@@ -158,3 +158,15 @@ pub fn log_err<T>(result: Result<T>) -> Option<T> {
 pub fn err(message: &str) -> anyhow::Error {
     anyhow!("{message}")
 }
+
+pub fn arg_or_slash(ctx: &Ctx, args: &[String], name: &str, command: &str) -> Vec<String> {
+    if ctx.is_slash() {
+        vec![command.to_string(), ctx.slash_option(name).unwrap_or_else(|| ctx.user.id.get().to_string())]
+    } else {
+        args.to_vec()
+    }
+}
+
+pub fn usage(args: &[String], rest: &str) -> String {
+    format!("使用方法: {} {rest}", args.first().cloned().unwrap_or_default())
+}

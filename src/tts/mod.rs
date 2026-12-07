@@ -16,7 +16,13 @@
 //!   Charset: UTF-8           # Windows 用の Shift_JIS の辞書を使うときは Shift_JIS
 //! ```
 
+mod hv;
+mod kv;
+mod ps;
+pub mod coefont;
+
 use crate::app::App;
+use crate::command::Command;
 use crate::config::Config;
 use crate::music::TTS_FOLDER;
 use dashmap::DashMap;
@@ -230,4 +236,8 @@ impl TtsManager {
     pub async fn enqueue_file(&self, app: &Arc<App>, guild: GuildId, file: PathBuf) {
         app.music.tts_enqueue(app, guild, file).await;
     }
+}
+
+pub fn commands() -> Vec<Arc<dyn Command>> {
+    vec![Arc::new(hv::Hv), Arc::new(kv::Kv), Arc::new(ps::Ps)]
 }

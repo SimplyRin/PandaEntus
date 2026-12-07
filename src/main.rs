@@ -1,27 +1,24 @@
 //! PandaEntus: 身内鯖の Discord Bot
 
+mod activity;
 mod app;
-mod calc;
-mod coefont;
 mod command;
-mod commands;
 mod config;
-mod console;
 mod ctx;
+mod fun;
 mod games;
 mod guildx;
 mod handler;
-mod imagecolor;
-mod listeners;
-mod logging;
-mod migration;
+mod info;
+mod media;
 mod music;
-mod restart;
-mod timeutils;
-mod tools;
+mod owner;
+mod poll;
+mod system;
 mod tts;
 mod util;
 mod version;
+mod voice;
 
 use app::{App, Discord};
 use config::Config;
@@ -45,7 +42,7 @@ fn load_config(path: &str, defaults: impl FnOnce(&Config)) -> anyhow::Result<Arc
 
 #[tokio::main]
 async fn main() {
-    let log = logging::init();
+    let log = system::logging::init();
     // パニックもログに残す
     std::panic::set_hook(Box::new(|info| tracing::error!("パニック: {info}")));
 
@@ -55,7 +52,7 @@ async fn main() {
     }
 }
 
-async fn run(log: logging::LogFile) -> anyhow::Result<()> {
+async fn run(log: system::logging::LogFile) -> anyhow::Result<()> {
     if version::GIT_SHA.is_empty() {
         tracing::info!("あなたは現在開発者ビルドを使用しています。");
     }
@@ -72,7 +69,7 @@ async fn run(log: logging::LogFile) -> anyhow::Result<()> {
     let data = load_config("data.yml", |d| d.set("OutenMaster", 3))?;
 
     // config.yml に混在していた Bot のデータ (Guild, YouTube の動画情報など) を data.yml へ移す
-    let moved = migration::migrate(&config, &data);
+    let moved = config::migration::migrate(&config, &data);
     if moved > 0 {
         // 念のため、移行前の config.yml を一度だけ退避しておく (移行はメモリ上だけなので、ファイルはまだ元のまま)
         let backup = Path::new("config.yml.before-data-migration");
@@ -88,7 +85,7 @@ async fn run(log: logging::LogFile) -> anyhow::Result<()> {
     let pool = load_config("pool.yml", |_| {})?;
 
     if config.get_nonempty("Bot.Restart-Script").is_none() {
-        config.set("Bot.Restart-Script", restart::default_script());
+        config.set("Bot.Restart-Script", system::restart::default_script());
     }
     // 古いログ (logs フォルダの *.log) を gzip で圧縮する。起動を遅らせないように、別のスレッドで行う
     if !config.contains("LogCompress.Enabled") {
@@ -100,7 +97,7 @@ async fn run(log: logging::LogFile) -> anyhow::Result<()> {
     if config.get_bool("LogCompress.Enabled", true) {
         let days = config.get_i64("LogCompress.Days", 1).max(1) as u64;
         let current = log.path.clone();
-        std::thread::spawn(move || logging::compress_old_logs(Path::new("logs"), days, current.as_deref()));
+        std::thread::spawn(move || system::logging::compress_old_logs(Path::new("logs"), days, current.as_deref()));
     }
     if !config.contains("Console.Enabled") {
         config.set("Console.Enabled", true);
@@ -112,7 +109,7 @@ async fn run(log: logging::LogFile) -> anyhow::Result<()> {
         std::process::exit(0);
     }
 
-    let tools = Arc::new(tools::Tools::new(config.clone(), data.clone()));
+    let tools = Arc::new(system::tools::Tools::new(config.clone(), data.clone()));
     let http_client = reqwest::Client::builder().user_agent(util::BOT_USER_AGENT).connect_timeout(Duration::from_secs(15)).build()?;
     // YouTube へのアクセスだけを別の IP (WireGuard 等) 経由にする
     let proxy_client = match tools.proxy_url() {
@@ -142,11 +139,12 @@ async fn run(log: logging::LogFile) -> anyhow::Result<()> {
         reaction_messages: Default::default(),
         commands: OnceLock::new(),
         game: games::Games::new(),
+        vc_names: Default::default(),
         tts: tts::TtsManager::new(&config),
-        coefont: coefont::CoeFont::new(proxy_client, data.clone()),
+        coefont: tts::coefont::CoeFont::new(proxy_client, data.clone()),
         activity_games: Default::default(),
     });
-    let _ = app.commands.set(commands::all());
+    let _ = app.commands.set(command::all());
     for command in app.commands.get().into_iter().flatten() {
         tracing::info!("[Command:Register] {}", command.command());
     }
@@ -160,7 +158,7 @@ async fn run(log: logging::LogFile) -> anyhow::Result<()> {
     app.tts.start_worker(app.clone());
     // コンソール (標準入力) から /restart /stop などを実行できるようにする
     if config.get_bool("Console.Enabled", true) {
-        console::start(app.clone());
+        system::console::start(app.clone());
     }
     // 定期的な保存
     {

@@ -4,8 +4,8 @@ use crate::command::Command;
 use crate::config::Config;
 use crate::guildx;
 use crate::music::MusicManager;
-use crate::timeutils::{CallTimes, TimeManager};
-use crate::tools::Tools;
+use crate::voice::time::{CallTimes, TimeManager};
+use crate::system::tools::Tools;
 use crate::util::STOP_EXIT_CODE;
 use chrono::{DateTime, Local};
 use parking_lot::Mutex;
@@ -46,8 +46,9 @@ pub struct App {
     pub reaction_messages: Mutex<Vec<ReactionMessage>>,
     pub commands: OnceLock<Vec<Arc<dyn Command>>>,
     pub game: crate::games::Games,
+    pub vc_names: crate::voice::names::VcNames,
     pub tts: crate::tts::TtsManager,
-    pub coefont: crate::coefont::CoeFont,
+    pub coefont: crate::tts::coefont::CoeFont,
     pub activity_games: dashmap::DashMap<String, Vec<String>>,
 }
 

@@ -4,7 +4,7 @@ use crate::app::App;
 use crate::command::{Command, MatchType, Permission};
 use crate::ctx::Ctx;
 use crate::guildx;
-use crate::listeners;
+use crate::{activity, music, voice};
 use async_trait::async_trait;
 use serenity::all::*;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -71,10 +71,10 @@ impl EventHandler for Handler {
         for id in &guilds {
             if let Some(g) = app.cache().guild(*id) {
                 tracing::info!("{}@{}", g.name, g.id.get());
-                listeners::activity::sync_guild(&app, &g);
+                activity::sync_guild(&app, &g);
             }
         }
-        listeners::activity::start_recorder(app.clone());
+        activity::start_recorder(app.clone());
         // アキネーターの、一定時間操作がないゲームの終了
         let akinator_app = app.clone();
         tokio::spawn(async move {
@@ -91,12 +91,12 @@ impl EventHandler for Handler {
         // 大きなサーバーは、メンバーが全員は送られてこないので、取得を依頼する
         ctx.shard.chunk_guild(guild.id, None, true, ChunkGuildFilter::None, None);
         if self.cache_ready_done.load(Ordering::SeqCst) {
-            listeners::activity::sync_guild(&self.app, &guild);
+            activity::sync_guild(&self.app, &guild);
         }
     }
 
     async fn presence_update(&self, _ctx: Context, new_data: Presence) {
-        listeners::activity::on_presence_update(&self.app, &new_data);
+        activity::on_presence_update(&self.app, &new_data);
     }
 
     async fn voice_state_update(&self, _ctx: Context, old: Option<VoiceState>, new: VoiceState) {
@@ -107,13 +107,13 @@ impl EventHandler for Handler {
                 app.tts.on_voice_update(app, guild, left).await;
             }
         }
-        listeners::voice::on_voice_state_update(app, old, new).await;
+        voice::events::on_voice_state_update(app, old, new).await;
     }
 
     async fn reaction_add(&self, _ctx: Context, reaction: Reaction) {
         let app = &self.app;
         app.game.wordwolf.on_reaction(app, &reaction).await;
-        listeners::reaction::on_reaction_add(app, &reaction).await;
+        music::download_reaction::on_reaction_add(app, &reaction).await;
     }
 
     async fn message(&self, ctx: Context, msg: Message) {
