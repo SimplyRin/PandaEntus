@@ -1,27 +1,33 @@
 # PandaEntus
 身内鯖の Discord Bot
 
-Windows / macOS / Linux で動作します。Java 25 以降が必要です。
+Windows / macOS / Linux で動作します。Rust 製です ([serenity](https://github.com/serenity-rs/serenity) + [songbird](https://github.com/serenity-rs/songbird))。
 
 必要になったみたいな機能を暇になったときに追加する
 
-# 起動
-`mvn clean package` でビルドして、`target/PandaEntus-1.3-jar-with-dependencies.jar` を Bot 用のフォルダに置きます。
+> 以前は Kotlin (JDA) で書かれていました。Kotlin 版のソースは、Git の履歴 (この README が書き換わる前のコミット) に残っています。
+> 設定ファイル (config.yml / data.yml / activity.yml / pool.yml) は Kotlin 版のものをそのまま読み込めます。
+
+# ビルドと起動
+Rust (1.85 以降) と、Opus のビルドに使う `cmake` が必要です。
+
+```sh
+cargo build --release
+```
+
+できた `target/release/pandaentus` (Windows は `pandaentus.exe`) を Bot 用のフォルダに置いて起動します。
+初めて起動すると `config.yml` が作られるので、`Token` と `BotOwnerList` (Bot オーナーのユーザー ID) を設定してから、もう一度起動してください。
 起動スクリプトの見本は `start.sh` (Linux / macOS) と `start.bat` (Windows) です。
 
-# 自動アップデート
-GitHub Actions でビルドした jar を使っている場合、毎日 4:00 (日本時間) にアップデートを確認して、新しいバージョンがあれば更新してから自動で再起動します。
-再起動は、Bot のフォルダにある起動スクリプト (`start.sh` / `start.bat`。config.yml の `Bot.Restart-Script` で変更できます) を実行して行うため、スクリプトがない場合は自動では更新しません (`!update` で手動更新できます)。
-更新を始めたとき、失敗したとき、再起動して更新が完了したときは、Bot オーナー (config.yml の `BotOwnerList`) の DM に知らせます。更新がなかったときは送りません。
-`!ps` の読み上げ中に再起動した場合は、再起動後に同じボイスチャンネルへ再接続します。
+GitHub Actions でビルドした Linux (x86_64) 用の実行ファイルは、GitHub Releases に添付されます。
 
-| config.yml | 内容 |
-----|----
-| `AutoUpdate.Enabled` | `false` で自動アップデートを止めます (既定は `true`) |
-| `AutoUpdate.Time` | 確認する時刻 `HH:mm` (既定は `04:00`) |
-| `AutoUpdate.Zone` | その時刻のタイムゾーン (既定は `Asia/Tokyo`) |
-
-開発者ビルド (自分でビルドした jar) では動きません。
+## Kotlin 版からの主な違い
+- 自動アップデート (`!update`、毎日 4:00 の自動更新、`/update`) はありません。新しいバージョンを置き換えてから、`!restart now` か `/restart` で再起動してください。`start.sh` は、`pandaentus.new` があれば、起動するときに置き換えます。
+- 音楽 (`!play`) は、YouTube / SoundCloud / Bandcamp などの音声を yt-dlp で取得して再生します。YouTube の OAuth や PoToken の設定 (`YouTube.OAuth2` など) は使いません。ログインが必要な動画は、`YouTube.Cookies` に cookies.txt のパスを指定してください。
+- `!stop` は、再生を止めて通話から切断します。`!pause` の別名ではなくなりました。
+- 停止・切断したときに、ループ再生の設定 (`!loop` / `!forceloop`) も解除します。
+- 読み上げ (`!ps`) と音楽は、サーバーごとに同じ通話で一緒に使えます。読み上げている間は音楽を一時停止して、終わると続きから再開します。
+- OCR (`!ocr`) は、Tesseract のコマンド (`tesseract`) を呼び出します。
 
 # コンソールコマンド
 Bot を起動したコンソール (標準入力) に入力して、操作できます。先頭の `/` はなくても構いません。
@@ -29,12 +35,10 @@ Bot を起動したコンソール (標準入力) に入力して、操作でき
 | コマンド | 内容 |
 ----|----
 | `/help` | 使えるコマンドを表示します |
-| `/update` | 最新のバージョンを確認して、新しいものがあれば更新して再起動します (毎日 4:00 の自動アップデートと同じ処理です) |
-| `/update check` | 最新のバージョンを確認するだけで、更新はしません |
 | `/restart` | Bot を再起動します |
 | `/stop` | Bot を停止します (終了コード `100`) |
 
-- `/update` は、GitHub Actions でビルドした jar を使っているときだけ動きます。再起動は `Bot.Restart-Script` で行います。
+- `/restart` は、`Bot.Restart-Script` (既定は `start.sh` / `start.bat`) で再起動します。今の Bot が終了してから、スクリプトを実行します。
 - `config.yml` の `Console.Enabled: false` で、コンソールコマンドを止められます (既定は `true`)。
 - `!shutdown` と `/stop` は、終了コード `100` で終了します。systemd で動かしているときは、unit に `RestartPreventExitStatus=100` を書くと、この停止のときだけ再起動されません。
 - 標準入力が使えない環境では、コンソールコマンドは使えません (起動時に 1 行、ログに出ます)。
@@ -62,11 +66,11 @@ Restart=always
 RestartPreventExitStatus=100
 ```
 
-`echo /update > /run/pandaentus.fifo` のように書き込むと、コンソールコマンドになります。結果は `journalctl -u pandaentus` に出ます。
+`echo /restart > /run/pandaentus.fifo` のように書き込むと、コンソールコマンドになります。結果は `journalctl -u pandaentus` に出ます。
 
 # ログの圧縮
 起動するたびに、1 日以上更新されていない古いログ (`logs/*.log`) を gzip で圧縮して、`logs/*.log.gz` にします。今日のログは圧縮しません。
-圧縮したあと、展開して元の大きさと一致することを確かめてから、元のファイルを消します。同名の `.gz` がすでにあるときは飛ばします。今書き込んでいるログは、日数に関係なく圧縮しません。圧縮は RinStream (`compressOldLogs`) が行い、起動は待たせず、別のスレッドで行います。
+圧縮したあと、展開して元の大きさと一致することを確かめてから、元のファイルを消します。同名の `.gz` がすでにあるときは飛ばします。今書き込んでいるログは、日数に関係なく圧縮しません。圧縮は起動を待たせず、別のスレッドで行います。
 
 | config.yml | 内容 |
 ----|----
@@ -80,8 +84,8 @@ RestartPreventExitStatus=100
 ----|----|----
 | yt-dlp | YouTube リンクのリアクション、TikTok、Instagram | 動いている OS と CPU に合ったもの (Windows x64 / arm64 / x86、Linux x64 / arm64 (glibc / musl)、macOS) を自動で `tools/` にダウンロードします。使う前に 1 日 1 回更新を確認し、新しいバージョンがあれば更新してから使います。通信は `!play` と同じ `YouTube.Proxy` を経由します |
 | ffmpeg | YouTube リンクのリアクション (mp3 への変換) | Windows / Linux は自動で `tools/` にダウンロードして、定期的に更新します ([FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds))。macOS は `brew install ffmpeg` などで入れてください |
-| Open JTalk | `!ps` (読み上げ) | 各自で入れて、config.yml の `OpenJTalk` を設定します |
-| Tesseract | `!ocr` | Windows は同梱されています。Linux / macOS は各自で入れてください |
+| Open JTalk | `!ps` (読み上げ) | 各自で入れて、config.yml の `OpenJTalk` (`Binary` / `Dictionary` / `VoiceDirectories` / `Charset`) を設定します |
+| Tesseract | `!ocr` | 各自で入れてください (`tesseract` コマンドが PATH にあれば使います。`tessdata` フォルダが Bot のフォルダにあれば、そこの言語データを使います) |
 
 自動ダウンロードは、config.yml の `Tools.AutoUpdate: false` で止められます。自分で用意したものを使うときは、`Tools.YtDlp.Path` と `Tools.FFmpeg.Path` を指定します。
 
@@ -104,7 +108,7 @@ RestartPreventExitStatus=100
 | !akinator | 無能です。終わらないです。 | 全員 |
 | !dab | \<​o\/ | 全員 |
 | !kv | 通話に参加してる状態で使ってね | 全員 |
-| !text-gen | 指定したテキストの画像を作成します [Cooltext](https://ja.cooltext.com/) | 全員 |
+| !textgen | 指定したテキストの画像を作成します [Cooltext](https://ja.cooltext.com/) | 全員 |
 
 ## Music Bot (不安定)
 | コマンド | 内容 | 権限 |

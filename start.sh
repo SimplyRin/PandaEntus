@@ -3,12 +3,12 @@
 # バックグラウンドで動かす場合は、screen や systemd などからこのスクリプトを呼び出す。
 cd "$(dirname "$0")" || exit 1
 
-JAR="PandaEntus-1.3-jar-with-dependencies.jar"
+BIN="./pandaentus"
 
-# !update でダウンロードした jar が残っていれば、置き換える
-if [ -f "$JAR.update" ]; then
-	mv -f "$JAR.update" "$JAR"
+# 新しくビルドした実行ファイルを pandaentus.new として置いておくと、起動するときに置き換える
+if [ -f "$BIN.new" ]; then
+	mv -f "$BIN.new" "$BIN"
+	chmod +x "$BIN"
 fi
 
-# Java 25 以降が必要
-exec java -Djava.awt.headless=true -Xms10M -Xmx512M -jar "$JAR"
+exec "$BIN"

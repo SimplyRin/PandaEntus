@@ -35,3 +35,15 @@ src/main/java/net/simplyrin/pandaentus/utils/Version.java
 *.traineddata
 *.png
 activity.yml
+
+data/
+
+# 実行時に作られるもの
+tools/
+tts/
+ytdl/
+tiktok/
+ocr/
+logs/
+*.gz
+config.yml.before-data-migration

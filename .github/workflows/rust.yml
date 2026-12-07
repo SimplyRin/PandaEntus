@@ -1,0 +1,49 @@
+name: Rust CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # songbird の音声コーデック (Opus) をビルドするのに必要
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake
+
+      - name: Set outputs
+        run: echo "SHA=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
+
+      - name: Test
+        run: cargo test --release
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Package
+        run: |
+          mkdir dist
+          cp target/release/pandaentus dist/pandaentus-linux-x86_64
+          (cd dist && sha256sum pandaentus-linux-x86_64 > pandaentus-linux-x86_64.sha256)
+
+      # ビルドした実行ファイルは Artifact storage には置かず、Pre-release に添付する
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v${{ github.run_number }}"
+          name: "v${{ github.run_number }}"
+          prerelease: true
+          files: |
+            dist/pandaentus-linux-x86_64
+            dist/pandaentus-linux-x86_64.sha256
