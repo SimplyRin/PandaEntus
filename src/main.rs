@@ -16,7 +16,6 @@ mod listeners;
 mod logging;
 mod migration;
 mod music;
-mod ojichat;
 mod restart;
 mod timeutils;
 mod tools;

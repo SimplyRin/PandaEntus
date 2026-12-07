@@ -43,6 +43,8 @@ tar = "0.4"
 xz2 = "0.1"
 encoding_rs = "0.8"
 scraper = "0.29"
+ojichat = { git = "https://github.com/SimplyRin/ojichat-rs" }
+tts-rs = { git = "https://github.com/SimplyRin/tts-rs" }
 
 [profile.release]
 lto = "thin"

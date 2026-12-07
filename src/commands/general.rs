@@ -609,7 +609,7 @@ impl Command for Ojichat {
         }
         let emoji_num = arguments.get(2).and_then(|s| s.parse::<usize>().ok()).unwrap_or(4);
         let level = arguments.get(3).and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
-        let result = crate::ojichat::generate(Some(name.trim()).filter(|n| !n.is_empty()), emoji_num, level);
+        let result = ojichat::generate(Some(name.trim()).filter(|n| !n.is_empty()), emoji_num, level);
         let embed = CreateEmbed::new().colour(colour(colors::GREEN)).description(&result);
         if ctx.is_slash() || !normal_text {
             ctx.say_embed(embed).await;

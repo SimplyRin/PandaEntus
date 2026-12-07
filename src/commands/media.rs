@@ -408,7 +408,7 @@ impl Command for Ps {
         let mention = format!("<#{}>", ctx.channel_id.get());
         let mut message = if session.is_some() { format!("🔊 読み上げるチャンネルを {mention} に変更しました。") } else { format!("🔊 {mention} の発言を読み上げます。(!ps でもう一度実行すると停止)") };
         message += "\n先頭に `;` を付けた発言は読み上げません。";
-        if let Some(voice) = crate::tts::voice::TtsVoice::for_user(ctx.user.id.get(), manager.open_jtalk.voices()) {
+        if let Some(voice) = tts_rs::TtsVoice::for_user(ctx.user.id.get(), manager.open_jtalk.voices()) {
             message += &format!("\nあなたの声: {}", voice.describe());
         }
         ctx.say(message).await;

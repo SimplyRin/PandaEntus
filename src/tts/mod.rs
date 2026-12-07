@@ -2,23 +2,40 @@
 //!
 //! - `!ps` を実行したテキストチャンネルが読み上げの対象になる (サーバーごとに 1 チャンネル)。もう一度実行すると停止する。
 //! - 通話に参加していなくても、そのテキストチャンネルの発言は読み上げる。
-//! - ユーザーごとに声 (種類・ピッチ・速さ) が変わる。[`voice::TtsVoice`] を参照。
-
-pub mod openjtalk;
-pub mod text;
-pub mod voice;
+//! - ユーザーごとに声 (種類・ピッチ・速さ) が変わる。[`TtsVoice`] を参照。
+//!
+//! テキストの整形・声の決定・音声の生成は [tts-rs](https://github.com/SimplyRin/tts-rs) が行う。
+//!
+//! config.yml の設定 (省略可):
+//! ```yaml
+//! OpenJTalk:
+//!   Binary: open_jtalk
+//!   Dictionary: /var/lib/mecab/dic/open-jtalk/naist-jdic
+//!   VoiceDirectories:        # この中の *.htsvoice を全て声として使う
+//!     - voices
+//!   Charset: UTF-8           # Windows 用の Shift_JIS の辞書を使うときは Shift_JIS
+//! ```
 
 use crate::app::App;
 use crate::config::Config;
 use crate::music::TTS_FOLDER;
 use dashmap::DashMap;
-use openjtalk::OpenJTalk;
 use serenity::all::*;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tokio::sync::mpsc;
-use voice::TtsVoice;
+use tts_rs::{text, OpenJTalk, OpenJTalkOptions, TtsVoice};
+
+/// config.yml の `OpenJTalk` の設定から、Open JTalk を用意する
+fn open_jtalk_from_config(config: &Config) -> OpenJTalk {
+    OpenJTalk::new(OpenJTalkOptions {
+        binary: config.get_nonempty("OpenJTalk.Binary"),
+        dictionary: config.get_nonempty("OpenJTalk.Dictionary"),
+        voice_directories: config.get_string_list("OpenJTalk.VoiceDirectories"),
+        charset: config.get_nonempty("OpenJTalk.Charset"),
+    })
+}
 
 /// 音声の生成待ち、再生待ちの上限。これを超えるほど発言が溜まったときは、新しい発言を読み上げない
 const MAX_PENDING: usize = 10;
@@ -49,7 +66,7 @@ pub struct TtsManager {
 impl TtsManager {
     pub fn new(config: &Config) -> TtsManager {
         let (tx, rx) = mpsc::channel(MAX_PENDING);
-        TtsManager { open_jtalk: OpenJTalk::from_config(config), sessions: DashMap::new(), closing: AtomicBool::new(false), tx, rx: parking_lot::Mutex::new(Some(rx)) }
+        TtsManager { open_jtalk: open_jtalk_from_config(config), sessions: DashMap::new(), closing: AtomicBool::new(false), tx, rx: parking_lot::Mutex::new(Some(rx)) }
     }
 
     /// 発言の順番どおりに読み上げるため、音声の生成は 1 つのタスクで順に行う
