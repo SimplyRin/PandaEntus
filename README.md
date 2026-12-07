@@ -5,9 +5,6 @@ Windows / macOS / Linux で動作します。Rust 製です ([serenity](https://
 
 必要になったみたいな機能を暇になったときに追加する
 
-> 以前は Kotlin (JDA) で書かれていました。Kotlin 版のソースは、Git の履歴 (この README が書き換わる前のコミット) に残っています。
-> 設定ファイル (config.yml / data.yml / activity.yml / pool.yml) は Kotlin 版のものをそのまま読み込めます。
-
 # ビルドと起動
 Rust (1.85 以降) と、Opus のビルドに使う `cmake` が必要です。
 
@@ -20,14 +17,6 @@ cargo build --release
 起動スクリプトの見本は `start.sh` (Linux / macOS) と `start.bat` (Windows) です。
 
 GitHub Actions でビルドした Linux (x86_64) 用の実行ファイルは、GitHub Releases に添付されます。
-
-## Kotlin 版からの主な違い
-- 自動アップデート (`!update`、毎日 4:00 の自動更新、`/update`) はありません。新しいバージョンを置き換えてから、`!restart now` か `/restart` で再起動してください。`start.sh` は、`pandaentus.new` があれば、起動するときに置き換えます。
-- 音楽 (`!play`) は、YouTube / SoundCloud / Bandcamp などの音声を yt-dlp で取得して再生します。YouTube の OAuth や PoToken の設定 (`YouTube.OAuth2` など) は使いません。ログインが必要な動画は、`YouTube.Cookies` に cookies.txt のパスを指定してください。
-- `!stop` は、再生を止めて通話から切断します。`!pause` の別名ではなくなりました。
-- 停止・切断したときに、ループ再生の設定 (`!loop` / `!forceloop`) も解除します。
-- 読み上げ (`!ps`) と音楽は、サーバーごとに同じ通話で一緒に使えます。読み上げている間は音楽を一時停止して、終わると続きから再開します。
-- OCR (`!ocr`) は、Tesseract のコマンド (`tesseract`) を呼び出します。
 
 # コンソールコマンド
 Bot を起動したコンソール (標準入力) に入力して、操作できます。先頭の `/` はなくても構いません。
@@ -86,6 +75,8 @@ RestartPreventExitStatus=100
 | ffmpeg | YouTube リンクのリアクション (mp3 への変換) | Windows / Linux は自動で `tools/` にダウンロードして、定期的に更新します ([FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds))。macOS は `brew install ffmpeg` などで入れてください |
 | Open JTalk | `!ps` (読み上げ) | 各自で入れて、config.yml の `OpenJTalk` (`Binary` / `Dictionary` / `VoiceDirectories` / `Charset`) を設定します |
 | Tesseract | `!ocr` | 各自で入れてください (`tesseract` コマンドが PATH にあれば使います。`tessdata` フォルダが Bot のフォルダにあれば、そこの言語データを使います) |
+
+ログインが必要な YouTube の動画は、config.yml の `YouTube.Cookies` に cookies.txt のパスを指定してください。
 
 自動ダウンロードは、config.yml の `Tools.AutoUpdate: false` で止められます。自分で用意したものを使うときは、`Tools.YtDlp.Path` と `Tools.FFmpeg.Path` を指定します。
 
