@@ -52,7 +52,7 @@ async fn main() {
     }
 }
 
-async fn run(log: system::logging::LogFile) -> anyhow::Result<()> {
+async fn run(log: rinstream::Logger) -> anyhow::Result<()> {
     if version::GIT_SHA.is_empty() {
         tracing::info!("あなたは現在開発者ビルドを使用しています。");
     }
@@ -96,8 +96,7 @@ async fn run(log: system::logging::LogFile) -> anyhow::Result<()> {
     }
     if config.get_bool("LogCompress.Enabled", true) {
         let days = config.get_i64("LogCompress.Days", 1).max(1) as u64;
-        let current = log.path.clone();
-        std::thread::spawn(move || system::logging::compress_old_logs(Path::new("logs"), days, current.as_deref()));
+        log.compress_old_logs(days);
     }
     if !config.contains("Console.Enabled") {
         config.set("Console.Enabled", true);

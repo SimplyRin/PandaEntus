@@ -2472,7 +2472,6 @@ dependencies = [
  "chrono-tz",
  "dashmap 6.2.1",
  "encoding_rs",
- "flate2",
  "futures",
  "hex",
  "image",
@@ -2482,6 +2481,7 @@ dependencies = [
  "rand 0.9.5",
  "regex",
  "reqwest",
+ "rinstream",
  "scraper",
  "serde",
  "serde_json",
@@ -2494,7 +2494,6 @@ dependencies = [
  "tar",
  "tokio",
  "tracing",
- "tracing-subscriber",
  "tts-rs",
  "url",
  "urlencoding",
@@ -3217,6 +3216,17 @@ dependencies = [
  "crossbeam-utils",
  "portable-atomic",
  "portable-atomic-util",
+]
+
+[[package]]
+name = "rinstream"
+version = "1.0.0"
+source = "git+https://github.com/SimplyRin/RinStream-rs#03de4ceba43dd8a95fb3515be57edbdaee1a6ccb"
+dependencies = [
+ "chrono",
+ "flate2",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -4673,7 +4683,6 @@ dependencies = [
  "sharded-slab",
  "smallvec",
  "thread_local",
- "time",
  "tracing",
  "tracing-core",
  "tracing-log",
