@@ -472,7 +472,7 @@ fn extract_zip(archive: &Path, wanted: &HashMap<String, PathBuf>) -> Result<usiz
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().to_string();
+        let name = entry.name()?.into_owned();
         if let Some(output) = match_entry(&name, wanted) {
             copy_limited(&mut entry, output, MAX_EXTRACT_SIZE)?;
             extracted += 1;

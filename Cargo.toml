@@ -36,7 +36,7 @@ percent-encoding = "2"
 url = "2"
 futures = "0.3"
 tracing = "0.1"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 tar = "0.4"
 xz2 = "0.1"
 encoding_rs = "0.8"
