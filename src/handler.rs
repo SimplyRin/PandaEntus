@@ -50,7 +50,7 @@ impl EventHandler for Handler {
     async fn ready(&self, ctx: Context, ready: Ready) {
         let app = &self.app;
         tracing::info!("{} としてログインしました。", ready.user.name);
-        ctx.set_presence(Some(ActivityData::playing("🐼")), OnlineStatus::Online);
+        ctx.set_presence(Some(ActivityData::playing("🐼 on Rust 🦀")), OnlineStatus::Online);
         if self.ready_done.swap(true, Ordering::SeqCst) {
             return;
         }
