@@ -7,46 +7,113 @@ on:
 permissions:
   contents: write
 
+env:
+  # ビルド番号は、Java / Kotlin 版 (v228 まで) の続きから数える
+  BUILD_NUMBER_OFFSET: 228
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: build (${{ matrix.asset }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, asset: linux-x86_64, test: true }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, asset: linux-aarch64, test: true }
+          - { os: macos-latest, target: aarch64-apple-darwin, asset: macos-aarch64, test: true }
+          - { os: macos-latest, target: x86_64-apple-darwin, asset: macos-x86_64, test: false }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, asset: windows-x86_64, ext: .exe, test: true }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc, asset: windows-aarch64, ext: .exe, test: true }
 
     steps:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.asset }}
 
       # songbird の音声コーデック (Opus) をビルドするのに必要
       - name: Install build dependencies
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y cmake
 
-      # ビルド番号は、Java / Kotlin 版 (v228 まで) の続きから数える
       - name: Set outputs
+        shell: bash
         run: |
           echo "SHA=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
-          echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 228))" >> $GITHUB_ENV
+          echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + BUILD_NUMBER_OFFSET))" >> $GITHUB_ENV
 
       - name: Test
-        run: cargo test --release
+        if: matrix.test
+        run: cargo test --release --target ${{ matrix.target }}
 
       - name: Build
-        run: cargo build --release
+        run: cargo build --release --target ${{ matrix.target }}
 
       - name: Package
+        shell: bash
         run: |
           mkdir dist
-          cp target/release/pandaentus dist/pandaentus-linux-x86_64
-          (cd dist && sha256sum pandaentus-linux-x86_64 > pandaentus-linux-x86_64.sha256)
+          name="pandaentus-${{ matrix.asset }}${{ matrix.ext }}"
+          cp "target/${{ matrix.target }}/release/pandaentus${{ matrix.ext }}" "dist/$name"
+          cd dist
+          if command -v sha256sum >/dev/null; then sha256sum "$name" > "$name.sha256"; else shasum -a 256 "$name" > "$name.sha256"; fi
 
-      # ビルドした実行ファイルは Artifact storage には置かず、Pre-release に添付する
+      # 実行ファイルは、リリースに添付するまでの受け渡しにだけ使う (1 日で消える)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.asset }}
+          path: dist/*
+          retention-days: 1
+
+  # macOS の x86_64 と aarch64 を 1 つにまとめる
+  universal:
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-macos-*
+          path: in
+          merge-multiple: true
+
+      - name: Create universal binary
+        run: |
+          mkdir dist
+          lipo -create in/pandaentus-macos-x86_64 in/pandaentus-macos-aarch64 -output dist/pandaentus-macos-universal
+          chmod +x dist/pandaentus-macos-universal
+          (cd dist && shasum -a 256 pandaentus-macos-universal > pandaentus-macos-universal.sha256)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos-universal
+          path: dist/*
+          retention-days: 1
+
+  # 一部のプラットフォームのビルドが失敗しても、できたものだけを添付する
+  release:
+    needs: [build, universal]
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Set outputs
+        run: echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + BUILD_NUMBER_OFFSET))" >> $GITHUB_ENV
+
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: "v${{ env.BUILD_NUMBER }}"
           name: "v${{ env.BUILD_NUMBER }}"
           prerelease: true
-          files: |
-            dist/pandaentus-linux-x86_64
-            dist/pandaentus-linux-x86_64.sha256
+          files: dist/*
