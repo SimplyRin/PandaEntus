@@ -352,12 +352,17 @@ impl AkinatorSession {
         }
         let result: anyhow::Result<()> = async {
             self.inner.lock().await.hook_token = hook_token;
-            let http = match self.http.lock().clone() {
-                Some(h) => h,
-                None => {
-                    let h = AkiClient::new_http()?;
-                    *self.http.lock() = Some(h.clone());
-                    h
+            // ロックは 1 回だけ取る。match の条件の中で lock() すると、ロックが match の終わりまで外れず、
+            // None の枝で同じロックを取り直したときにデッドロックして Bot 全体が止まる (1 コアの VPS では処理スレッドが 1 本しかない)
+            let http = {
+                let mut slot = self.http.lock();
+                match slot.as_ref() {
+                    Some(h) => h.clone(),
+                    None => {
+                        let h = AkiClient::new_http()?;
+                        *slot = Some(h.clone());
+                        h
+                    }
                 }
             };
             let client = AkiClient::start(http).await?;
