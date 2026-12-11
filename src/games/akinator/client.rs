@@ -14,6 +14,18 @@ const LANGUAGE: &str = "jp";
 const THEME_ID: &str = "1";
 const MAX_RETRIES: u32 = 5;
 
+/// Akinator 側 (Cloudflare) がボットからの接続を止めているときのエラー
+#[derive(Debug)]
+pub struct Blocked;
+
+impl std::fmt::Display for Blocked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Akinator 側 (Cloudflare) のボット確認で接続が止められました")
+    }
+}
+
+impl std::error::Error for Blocked {}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Answer {
     Yes,
@@ -114,6 +126,10 @@ async fn post(http: &reqwest::Client, path: &str, params: &[(&str, String)]) -> 
             bail!("HTTP {} が返り、再試行の上限 ({MAX_RETRIES} 回) を超えました", status.as_u16());
         }
         if status.is_client_error() {
+            let challenged = response.headers().get("cf-mitigated").is_some_and(|v| v.as_bytes() == b"challenge");
+            if challenged || (status.as_u16() == 403 && response.text().await.unwrap_or_default().contains("challenge-platform")) {
+                return Err(Blocked.into());
+            }
             bail!("HTTP {} が返りました", status.as_u16());
         }
         return Ok(response.text().await?);

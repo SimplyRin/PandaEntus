@@ -24,26 +24,31 @@ impl Command for Ojichat {
         )
     }
     async fn execute(&self, ctx: &Ctx, args: &[String]) {
-        let arguments: Vec<String> = if ctx.is_slash() {
-            let number = |name: &str, default: i64| ctx.slash_option(name).and_then(|s| s.parse::<f64>().ok()).map(|f| f as i64).unwrap_or(default).to_string();
-            vec!["!ojichat".into(), ctx.slash_option("名前").unwrap_or_default(), number("絵文字数", 4), number("句読点レベル", 0)]
+        let number = |value: Option<&String>, default: usize| value.and_then(|s| s.parse::<f64>().ok()).filter(|f| *f >= 0.0).map(|f| f as usize).unwrap_or(default);
+        // 名前・絵文字数・句読点レベルを別々に取る (名前に数字の引数がつながらないように)
+        let (name, emoji_num, level, normal_text) = if ctx.is_slash() {
+            let name = ctx.slash_option("名前").unwrap_or_default();
+            (name, number(ctx.slash_option("絵文字数").as_ref(), 4), number(ctx.slash_option("句読点レベル").as_ref(), 0), false)
         } else {
-            args.to_vec()
+            // !ojichat [名前] [絵文字数] [句読点レベル]。名前は空白を含んでもよく、末尾の数字 (最大 2 つ) を絵文字数・句読点レベルとして扱う。
+            // -n / -normal を付けると埋め込みではなく普通の文章で返す
+            let normal_text = args.iter().skip(1).any(|a| a == "-n" || a == "-normal");
+            let mut rest: Vec<&String> = args.iter().skip(1).filter(|a| *a != "-n" && *a != "-normal").collect();
+            let mut numbers: Vec<&String> = Vec::new();
+            while numbers.len() < 2 && rest.len() > 1 && rest.last().is_some_and(|a| a.parse::<f64>().is_ok()) {
+                if let Some(n) = rest.pop() {
+                    numbers.insert(0, n);
+                }
+            }
+            let name = rest.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(" ");
+            (name, number(numbers.first().copied(), 4), number(numbers.get(1).copied(), 0), normal_text)
         };
-        let mut name = arguments.iter().skip(1).cloned().collect::<Vec<_>>().join(" ").trim().to_string();
-        let mut normal_text = false;
-        if name.contains("-normal") || name.contains("-n") {
-            normal_text = true;
-            name = name.replace("-normal", "").replace("-n", "");
-        }
-        let emoji_num = arguments.get(2).and_then(|s| s.parse::<usize>().ok()).unwrap_or(4);
-        let level = arguments.get(3).and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
         let result = ::ojichat::generate(Some(name.trim()).filter(|n| !n.is_empty()), emoji_num, level);
         let embed = CreateEmbed::new().colour(Colour::new(colors::GREEN)).description(&result);
-        if ctx.is_slash() || !normal_text {
-            ctx.say_embed(embed).await;
-        } else {
+        if normal_text {
             ctx.say(result).await;
+        } else {
+            ctx.say_embed(embed).await;
         }
     }
 }

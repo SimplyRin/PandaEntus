@@ -371,7 +371,11 @@ impl AkinatorSession {
         .await;
         if let Err(e) = result {
             tracing::warn!("[Akinator] 接続できませんでした: {e:#}");
-            let message = format!("**アキネーターに接続できませんでした。**\n時間をおいてもう一度お試しください。\n-# {}", describe(&e));
+            let message = if e.downcast_ref::<client::Blocked>().is_some() {
+                "**アキネーターに接続できませんでした。**\nアキネーター側がボットからの接続を止めているため、今は使えません。".to_string()
+            } else {
+                format!("**アキネーターに接続できませんでした。**\n時間をおいてもう一度お試しください。\n-# {}", describe(&e))
+            };
             self.end(app);
             if self.is_public {
                 let _ = self.channel.say(app.http(), message).await;
