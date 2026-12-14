@@ -1,6 +1,7 @@
 use crate::command::{Command, Permission};
-use crate::ctx::Ctx;
+use crate::ctx::{slash_args, Ctx};
 use async_trait::async_trait;
+use serenity::all::*;
 
 pub struct DefaultChannelName;
 
@@ -15,7 +16,21 @@ impl Command for DefaultChannelName {
     fn permission(&self) -> Permission {
         Permission::ServerAdministrator
     }
+    fn description(&self) -> Option<&'static str> {
+        Some("ボイスチャンネルのデフォルト名を設定・削除します")
+    }
+    fn slash(&self) -> Option<CreateCommand> {
+        Some(
+            CreateCommand::new("defaultchannelname")
+                .description("ボイスチャンネルのデフォルト名を設定・削除します")
+                .default_member_permissions(Permissions::MANAGE_GUILD)
+                .add_option(CreateCommandOption::new(CommandOptionType::String, "操作", "設定または削除").required(true).add_string_choice("設定", "set").add_string_choice("削除", "delete"))
+                .add_option(CreateCommandOption::new(CommandOptionType::Channel, "チャンネル", "対象のボイスチャンネル").required(true).channel_types(vec![ChannelType::Voice]))
+                .add_option(CreateCommandOption::new(CommandOptionType::String, "名前", "デフォルトのチャンネル名 (設定のとき)").required(false)),
+        )
+    }
     async fn execute(&self, ctx: &Ctx, args: &[String]) {
+        let args = &slash_args(ctx, args, &["操作", "チャンネル", "名前"]);
         let name = self.command();
         if args.len() > 1 {
             if args[1].eq_ignore_ascii_case("set") {

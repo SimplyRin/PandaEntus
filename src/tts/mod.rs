@@ -16,6 +16,7 @@
 //!   Charset: UTF-8           # Windows 用の Shift_JIS の辞書を使うときは Shift_JIS
 //! ```
 
+pub mod dict;
 mod hv;
 mod kv;
 mod ps;
@@ -135,7 +136,8 @@ impl TtsManager {
             self.remove_session(&app.data, guild);
             return;
         }
-        let Some(text) = text::normalize(&msg.content_safe(&sctx.cache)) else { return };
+        let content = dict::apply(&msg.content_safe(&sctx.cache), &dict::entries(app, guild));
+        let Some(text) = text::normalize(&content) else { return };
         let Some(voice) = TtsVoice::for_user(msg.author.id.get(), self.open_jtalk.voices()) else { return };
         // 溜まりすぎたら新しい発言は捨てる
         let _ = self.tx.try_send(Job { guild, text, voice });
@@ -239,5 +241,5 @@ impl TtsManager {
 }
 
 pub fn commands() -> Vec<Arc<dyn Command>> {
-    vec![Arc::new(hv::Hv), Arc::new(kv::Kv), Arc::new(ps::Ps)]
+    vec![Arc::new(hv::Hv), Arc::new(kv::Kv), Arc::new(ps::Ps), Arc::new(dict::Dict)]
 }

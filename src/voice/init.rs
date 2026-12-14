@@ -1,5 +1,5 @@
 use crate::command::{Command, Permission};
-use crate::ctx::Ctx;
+use crate::ctx::{slash_args, Ctx};
 use async_trait::async_trait;
 use super::*;
 
@@ -13,7 +13,18 @@ impl Command for Init {
     fn permission(&self) -> Permission {
         Permission::ServerAdministrator
     }
+    fn description(&self) -> Option<&'static str> {
+        Some("Bot で必要なカテゴリ・チャンネルを作成")
+    }
+    fn slash(&self) -> Option<CreateCommand> {
+        Some(
+            CreateCommand::new("init").description("Bot で必要なカテゴリ・チャンネルを作成").default_member_permissions(Permissions::MANAGE_GUILD).add_option(
+                CreateCommandOption::new(CommandOptionType::String, "確認", "作成する場合は「作成する」を選択").required(false).add_string_choice("作成する", "confirm"),
+            ),
+        )
+    }
     async fn execute(&self, ctx: &Ctx, args: &[String]) {
+        let args = &slash_args(ctx, args, &["確認"]);
         if args.len() > 1 && args[1].eq_ignore_ascii_case("confirm") {
             let result: Result<ChannelId, serenity::Error> = async {
                 let guild = ctx.guild_id;

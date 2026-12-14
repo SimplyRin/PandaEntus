@@ -1,5 +1,5 @@
 use crate::command::Command;
-use crate::ctx::Ctx;
+use crate::ctx::{slash_args, Ctx};
 use crate::music::TTS_FOLDER;
 use async_trait::async_trait;
 use serenity::all::*;
@@ -12,7 +12,14 @@ impl Command for Hv {
     fn command(&self) -> &'static str {
         "!hv"
     }
+    fn description(&self) -> Option<&'static str> {
+        Some("通話でテキストを読み上げます (CoeFont)")
+    }
+    fn slash(&self) -> Option<CreateCommand> {
+        Some(CreateCommand::new("hv").description("通話でテキストを読み上げます (CoeFont)").add_option(CreateCommandOption::new(CommandOptionType::String, "テキスト", "読み上げるテキスト").required(true)))
+    }
     async fn execute(&self, ctx: &Ctx, args: &[String]) {
+        let args = &slash_args(ctx, args, &["テキスト"]);
         let app = &ctx.app;
         let Some(voice_channel) = ctx.voice_channel() else {
             ctx.error_embed("ボイスチャンネルに接続してください！").await;

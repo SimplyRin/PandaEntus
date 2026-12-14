@@ -182,6 +182,10 @@ impl EventHandler for Handler {
                     }
                     found = true;
                     if !permitted(app, &ctx, command.as_ref(), guild_id, cmd.channel_id, cmd.user.id) {
+                        let message = CreateInteractionResponseMessage::new().content("このコマンドを実行する権限がありません。").ephemeral(true);
+                        if let Err(e) = cmd.create_response(&ctx.http, CreateInteractionResponse::Message(message)).await {
+                            tracing::warn!("[Discord] {e}");
+                        }
                         continue;
                     }
                     tracing::info!("{}@{}, {}: {} ({first})", ctx.cache.guild(guild_id).map(|g| g.name.clone()).unwrap_or_default(), guild_id.get(), cmd.user.name, cmd.data.name);

@@ -115,6 +115,11 @@ impl Config {
         }
     }
 
+    /// 値をそのまま (リストやマップも) 取り出す
+    pub fn get_value(&self, path: &str) -> Option<Value> {
+        lookup(&self.root.lock(), path).cloned()
+    }
+
     /// セクション (マップ) のキー一覧
     pub fn keys(&self, path: &str) -> Vec<String> {
         let root = self.root.lock();

@@ -23,9 +23,11 @@ Linux (x86_64) 用の実行ファイルは、GitHub Releases にもあります�
 | !icon | ユーザーのアイコン |
 | !ojichat | おじさんになる |
 | !vanish | 通話終了時のリストから隠れる |
+| !played | ゲームのプレイ時間・ランキング |
 | !akinator | アキネイター |
 | !dab | \<​o\/ |
 | !kv | 通話で読み上げ |
+| !dict | 読み上げの辞書 |
 | !textgen | テキストの画像を作成 |
 | !play / !loop / !skip | 音楽の再生 / リピート / スキップ |
 | =x+x | 電卓 |

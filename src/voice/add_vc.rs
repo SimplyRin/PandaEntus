@@ -1,5 +1,5 @@
 use crate::command::{Command, Permission};
-use crate::ctx::Ctx;
+use crate::ctx::{slash_args, Ctx};
 use crate::guildx;
 use crate::util::colors;
 use async_trait::async_trait;
@@ -15,7 +15,14 @@ impl Command for AddVc {
     fn permission(&self) -> Permission {
         Permission::ServerAdministrator
     }
+    fn description(&self) -> Option<&'static str> {
+        Some("ボイスチャンネルを追加 (最大 50)")
+    }
+    fn slash(&self) -> Option<CreateCommand> {
+        Some(CreateCommand::new("add-vc").description("ボイスチャンネルを追加 (最大 50)").default_member_permissions(Permissions::MANAGE_GUILD).add_option(CreateCommandOption::new(CommandOptionType::Integer, "数", "追加するチャンネルの数").required(true).min_int_value(1).max_int_value(50)))
+    }
     async fn execute(&self, ctx: &Ctx, args: &[String]) {
+        let args = &slash_args(ctx, args, &["数"]);
         let Some((category, existing)) = ctx.sctx.cache.guild(ctx.guild_id).and_then(|g| guildx::voice_category(&g).map(|c| (c, guildx::category_voice_channels(&g, c).len()))) else {
             ctx.say_embed(embed(colors::RED, "Voice Channels カテゴリが見つかりません。")).await;
             return;

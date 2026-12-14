@@ -4,7 +4,7 @@ use crate::util::{colors, BOT_USER_AGENT};
 use async_trait::async_trait;
 use serenity::all::*;
 use std::time::Duration;
-use crate::ctx::usage;
+use crate::ctx::{slash_args, usage};
 
 pub struct TextGen;
 
@@ -13,7 +13,14 @@ impl Command for TextGen {
     fn command(&self) -> &'static str {
         "!textgen"
     }
+    fn description(&self) -> Option<&'static str> {
+        Some("テキストの画像を作成")
+    }
+    fn slash(&self) -> Option<CreateCommand> {
+        Some(CreateCommand::new("textgen").description("テキストの画像を作成").add_option(CreateCommandOption::new(CommandOptionType::String, "テキスト", "画像にするテキスト").required(true)))
+    }
     async fn execute(&self, ctx: &Ctx, args: &[String]) {
+        let args = &slash_args(ctx, args, &["テキスト"]);
         if args.len() <= 1 {
             ctx.say_embed(CreateEmbed::new().colour(Colour::new(colors::RED)).description(usage(args, "<テキスト>"))).await;
             return;

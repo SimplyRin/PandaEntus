@@ -17,6 +17,9 @@ impl Command for ForceLoop {
     fn group(&self) -> Group {
         Group::Youtube
     }
+    fn slash(&self) -> Option<CreateCommand> {
+        Some(CreateCommand::new("forceloop").description("通話に Bot しか参加していない状態でもループ再生を続けます。"))
+    }
     async fn execute(&self, ctx: &Ctx, _args: &[String]) {
         let state = ctx.app.music.state(ctx.guild_id);
         let embed = {

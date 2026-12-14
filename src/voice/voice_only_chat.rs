@@ -1,6 +1,6 @@
 use crate::app::App;
 use crate::command::{Command, Permission};
-use crate::ctx::Ctx;
+use crate::ctx::{slash_args, Ctx};
 use async_trait::async_trait;
 use super::*;
 
@@ -17,7 +17,17 @@ impl Command for VoiceOnlyChat {
     fn permission(&self) -> Permission {
         Permission::ServerAdministrator
     }
+    fn slash(&self) -> Option<CreateCommand> {
+        Some(
+            CreateCommand::new("voiceonlychat")
+                .description("通話参加者専用のテキストチャンネルを作成・削除します")
+                .default_member_permissions(Permissions::MANAGE_GUILD)
+                .add_option(CreateCommandOption::new(CommandOptionType::String, "操作", "作成または削除").required(true).add_string_choice("作成", "create").add_string_choice("削除", "delete"))
+                .add_option(CreateCommandOption::new(CommandOptionType::String, "チャンネル名", "作成するチャンネルの名前").required(false)),
+        )
+    }
     async fn execute(&self, ctx: &Ctx, args: &[String]) {
+        let args = &slash_args(ctx, args, &["操作", "チャンネル名"]);
         let name = self.command();
         let guild = ctx.guild_id;
         let id_path = format!("VoiceOnlyChat.{}.ID", guild.get());

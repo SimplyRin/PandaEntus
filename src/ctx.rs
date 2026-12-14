@@ -167,6 +167,16 @@ pub fn arg_or_slash(ctx: &Ctx, args: &[String], name: &str, command: &str) -> Ve
     }
 }
 
+/// スラッシュコマンドのときは、オプション names の値を順に並べて `!command` 形式の引数にする。
+/// 未指定のオプションは飛ばす。メッセージのコマンドのときは args をそのまま返す。
+pub fn slash_args(ctx: &Ctx, args: &[String], names: &[&str]) -> Vec<String> {
+    if !ctx.is_slash() {
+        return args.to_vec();
+    }
+    let first = args.first().cloned().unwrap_or_default();
+    std::iter::once(first).chain(names.iter().filter_map(|name| ctx.slash_option(name))).collect()
+}
+
 pub fn usage(args: &[String], rest: &str) -> String {
     format!("使用方法: {} {rest}", args.first().cloned().unwrap_or_default())
 }

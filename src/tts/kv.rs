@@ -5,7 +5,8 @@ use crate::util::{self};
 use async_trait::async_trait;
 use std::path::PathBuf;
 use std::time::Duration;
-use crate::ctx::usage;
+use crate::ctx::{slash_args, usage};
+use serenity::all::*;
 
 pub struct Kv;
 
@@ -14,7 +15,14 @@ impl Command for Kv {
     fn command(&self) -> &'static str {
         "!kv"
     }
+    fn description(&self) -> Option<&'static str> {
+        Some("通話でテキストを読み上げます (VoiceText)")
+    }
+    fn slash(&self) -> Option<CreateCommand> {
+        Some(CreateCommand::new("kv").description("通話でテキストを読み上げます (VoiceText)").add_option(CreateCommandOption::new(CommandOptionType::String, "テキスト", "読み上げるテキスト").required(true)))
+    }
     async fn execute(&self, ctx: &Ctx, args: &[String]) {
+        let args = &slash_args(ctx, args, &["テキスト"]);
         let app = &ctx.app;
         let Some(voice_channel) = ctx.voice_channel() else {
             ctx.error_embed("ボイスチャンネルに接続してください！").await;
