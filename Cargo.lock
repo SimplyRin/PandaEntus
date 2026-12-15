@@ -4712,7 +4712,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 [[package]]
 name = "tts-rs"
 version = "1.0.0"
-source = "git+https://github.com/SimplyRin/tts-rs#31112d11f6a3dcfa9895414b9e48dfaaedbb8976"
+source = "git+https://github.com/SimplyRin/tts-rs#f64aa40b14b19e96f2d8e771aa0567a09039df28"
 dependencies = [
  "encoding_rs",
  "regex",
