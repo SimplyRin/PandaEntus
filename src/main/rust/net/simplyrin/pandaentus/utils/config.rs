@@ -13,6 +13,8 @@ pub struct Config {
     path: PathBuf,
     root: Mutex<Value>,
     dirty: AtomicBool,
+    /// ファイルへの書き込みを 1 つずつ行うためのロック
+    save_lock: Mutex<()>,
 }
 
 fn key_string(key: &Value) -> Option<String> {
@@ -66,7 +68,7 @@ impl Config {
         } else {
             Value::Mapping(Mapping::new())
         };
-        Ok(Config { path, root: Mutex::new(root), dirty: AtomicBool::new(false) })
+        Ok(Config { path, root: Mutex::new(root), dirty: AtomicBool::new(false), save_lock: Mutex::new(()) })
     }
 
     pub fn path(&self) -> &Path {
@@ -175,11 +177,28 @@ impl Config {
 
     /// 変更があれば保存する。一時ファイルに書いてから置き換えるので、途中で止まってもファイルは壊れない。
     pub fn save(&self) -> Result<()> {
+        let _saving = self.save_lock.lock();
+        self.write()
+    }
+
+    /// `save_lock` を取った状態で呼ぶこと
+    fn write(&self) -> Result<()> {
         let text = {
+            // root のロック中に dirty を戻すので、このあとの変更は次の保存の対象になる
             let root = self.root.lock();
-            serde_norway::to_string(&*root)?
+            let text = serde_norway::to_string(&*root)?;
+            self.dirty.store(false, Ordering::Relaxed);
+            text
         };
-        self.dirty.store(false, Ordering::Relaxed);
+        let result = self.write_file(&text);
+        if result.is_err() {
+            // 次の保存でやり直す
+            self.dirty.store(true, Ordering::Relaxed);
+        }
+        result
+    }
+
+    fn write_file(&self, text: &str) -> Result<()> {
         if let Some(parent) = self.path.parent() {
             if !parent.as_os_str().is_empty() {
                 std::fs::create_dir_all(parent)?;
@@ -192,8 +211,10 @@ impl Config {
     }
 
     pub fn save_if_dirty(&self) {
+        // ほかで保存している最中なら、終わるまで待つ
+        let _saving = self.save_lock.lock();
         if self.dirty.load(Ordering::Relaxed) {
-            if let Err(e) = self.save() {
+            if let Err(e) = self.write() {
                 tracing::error!("{} の保存に失敗しました: {e:#}", self.path.display());
             }
         }
@@ -215,5 +236,53 @@ impl Config {
         let mut root = self.root.lock();
         self.dirty.store(true, Ordering::Relaxed);
         f(&mut root)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir() -> PathBuf {
+        std::env::temp_dir().join(format!("pandaentus-config-{}", uuid::Uuid::new_v4()))
+    }
+
+    #[test]
+    fn failed_save_is_retried() {
+        let dir = temp_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        // 保存先と同じ名前のフォルダがあるので、置き換えに失敗する
+        let path = dir.join("data.yml");
+        let config = Config::load(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        config.set("A.B", "1");
+        assert!(config.save().is_err());
+        std::fs::remove_dir(&path).unwrap();
+        config.save_if_dirty();
+        assert_eq!(Config::load(&path).unwrap().get_string("A.B").as_deref(), Some("1"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn concurrent_changes_are_saved() {
+        let dir = temp_dir();
+        let path = dir.join("data.yml");
+        let config = Config::load(&path).unwrap();
+        std::thread::scope(|scope| {
+            for t in 0..4 {
+                let config = &config;
+                scope.spawn(move || {
+                    for i in 0..50 {
+                        config.set(&format!("T{t}.K{i}"), i as i64);
+                        config.save_if_dirty();
+                    }
+                });
+            }
+        });
+        let saved = Config::load(&path).unwrap();
+        for t in 0..4 {
+            assert_eq!(saved.keys(&format!("T{t}")).len(), 50);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

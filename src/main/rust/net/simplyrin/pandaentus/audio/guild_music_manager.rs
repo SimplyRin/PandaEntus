@@ -66,8 +66,6 @@ pub struct GuildAudio {
     playing: Option<Playing>,
     /// ユーザーが !pause で止めている
     pub user_paused: bool,
-    /// 読み上げのために音楽を止めている
-    paused_for_tts: bool,
     /// !loop の対象 (None なら無効)
     pub loop_track: Option<TrackMeta>,
     /// !forceloop の対象 (None なら無効)
@@ -76,6 +74,44 @@ pub struct GuildAudio {
     pub previous: Option<TrackMeta>,
     tts_queue: VecDeque<PathBuf>,
     tts_current: Option<(TrackHandle, PathBuf)>,
+}
+
+impl GuildAudio {
+    /// 音楽の再生・一時停止を、今の状態に合わせる (!pause 中と読み上げ中は止める)
+    fn sync_music(&self) {
+        let Some(p) = &self.playing else { return };
+        let _ = if self.user_paused || self.tts_current.is_some() { p.handle.pause() } else { p.handle.play() };
+    }
+
+    fn clear_music(&mut self) {
+        self.queue.clear();
+        if let Some(p) = self.playing.take() {
+            let _ = p.handle.stop();
+            if let Some(f) = &p.meta.delete_after {
+                let _ = std::fs::remove_file(f);
+            }
+        }
+        self.user_paused = false;
+    }
+
+    fn clear_tts(&mut self) {
+        for f in self.tts_queue.drain(..) {
+            delete_tts_file(&f);
+        }
+        if let Some((handle, file)) = self.tts_current.take() {
+            let _ = handle.stop();
+            delete_tts_file(&file);
+        }
+        self.sync_music();
+    }
+
+    fn reset(&mut self) {
+        self.clear_music();
+        self.clear_tts();
+        self.loop_track = None;
+        self.force_loop = None;
+        self.previous = None;
+    }
 }
 
 pub struct NowPlaying {
@@ -179,14 +215,11 @@ impl MusicManager {
         let state = self.state(guild);
         let mut st = state.lock().await;
         if st.user_paused {
-            if let Some(p) = &st.playing {
-                let _ = p.handle.play();
+            if let Some(current) = st.playing.as_ref().map(|p| p.meta.clone()) {
                 st.user_paused = false;
-                let current = st.playing.as_ref().map(|p| p.meta.clone());
+                st.sync_music();
                 drop(st);
-                if let Some(c) = current {
-                    update_voice_status(app, guild, Some(&c), TrackStatus::Play).await;
-                }
+                update_voice_status(app, guild, Some(&current), TrackStatus::Play).await;
                 st = state.lock().await;
             }
         }
@@ -223,12 +256,9 @@ impl MusicManager {
         let notifier = EndNotifier { app: Arc::downgrade(app), guild, kind: Kind::Music };
         let _ = handle.add_event(Event::Track(TrackEvent::End), notifier.clone());
         let _ = handle.add_event(Event::Track(TrackEvent::Error), notifier);
-        if st.tts_current.is_some() {
-            let _ = handle.pause();
-            st.paused_for_tts = true;
-        }
         st.user_paused = false;
         st.playing = Some(Playing { handle, meta: meta.clone() });
+        st.sync_music();
         let app2 = app.clone();
         tokio::spawn(async move { update_voice_status(&app2, guild, Some(&meta), TrackStatus::Play).await });
     }
@@ -286,10 +316,9 @@ impl MusicManager {
     pub async fn pause(&self, app: &Arc<App>, guild: GuildId) -> bool {
         let state = self.state(guild);
         let mut st = state.lock().await;
-        let Some(p) = &st.playing else { return false };
-        let _ = p.handle.pause();
-        let meta = p.meta.clone();
+        let Some(meta) = st.playing.as_ref().map(|p| p.meta.clone()) else { return false };
         st.user_paused = true;
+        st.sync_music();
         drop(st);
         update_voice_status(app, guild, Some(&meta), TrackStatus::Pause).await;
         true
@@ -298,13 +327,10 @@ impl MusicManager {
     pub async fn resume(&self, app: &Arc<App>, guild: GuildId) -> bool {
         let state = self.state(guild);
         let mut st = state.lock().await;
-        let Some((handle, meta)) = st.playing.as_ref().map(|p| (p.handle.clone(), p.meta.clone())) else { return false };
+        let Some(meta) = st.playing.as_ref().map(|p| p.meta.clone()) else { return false };
         // 読み上げ中は、読み上げが終わってから再開する
-        if st.tts_current.is_none() {
-            let _ = handle.play();
-            st.paused_for_tts = false;
-        }
         st.user_paused = false;
+        st.sync_music();
         drop(st);
         update_voice_status(app, guild, Some(&meta), TrackStatus::Play).await;
         true
@@ -312,17 +338,25 @@ impl MusicManager {
 
     /// 再生を止めて、キューも空にする
     pub async fn stop_all(&self, guild: GuildId) {
+        self.state(guild).lock().await.clear_music();
+    }
+
+    /// 音楽・読み上げ・ループの状態を全て初期化する
+    pub async fn reset(&self, guild: GuildId) {
+        self.state(guild).lock().await.reset();
+    }
+
+    /// Bot がボイスチャンネルから切断されたあとの片付け。すでに参加し直しているときは何もしない。
+    pub async fn on_disconnected(&self, app: &App, guild: GuildId) {
         let state = self.state(guild);
         let mut st = state.lock().await;
-        st.queue.clear();
-        if let Some(p) = st.playing.take() {
-            let _ = p.handle.stop();
-            if let Some(f) = &p.meta.delete_after {
-                let _ = std::fs::remove_file(f);
-            }
+        if app.bot_voice_channel(guild).is_none() {
+            st.reset();
         }
-        st.user_paused = false;
-        st.paused_for_tts = false;
+    }
+
+    pub async fn is_force_loop(&self, guild: GuildId) -> bool {
+        self.state(guild).lock().await.force_loop.is_some()
     }
 
     pub async fn clear_queue(&self, guild: GuildId) {
@@ -386,12 +420,7 @@ impl MusicManager {
         let _ = handle.add_event(Event::Track(TrackEvent::End), notifier.clone());
         let _ = handle.add_event(Event::Track(TrackEvent::Error), notifier);
         st.tts_current = Some((handle, file));
-        if let Some(p) = &st.playing {
-            if !st.user_paused && !st.paused_for_tts {
-                let _ = p.handle.pause();
-                st.paused_for_tts = true;
-            }
-        }
+        st.sync_music();
     }
 
     async fn on_tts_end(&self, app: &Arc<App>, guild: GuildId, uuid: Uuid) {
@@ -409,32 +438,12 @@ impl MusicManager {
                 return;
             }
         }
-        self.resume_after_tts(&mut st);
-    }
-
-    fn resume_after_tts(&self, st: &mut GuildAudio) {
-        if st.paused_for_tts {
-            st.paused_for_tts = false;
-            if !st.user_paused {
-                if let Some(p) = &st.playing {
-                    let _ = p.handle.play();
-                }
-            }
-        }
+        st.sync_music();
     }
 
     /// 再生中と再生待ちの読み上げを全て破棄する
     pub async fn tts_clear(&self, guild: GuildId) {
-        let state = self.state(guild);
-        let mut st = state.lock().await;
-        for f in st.tts_queue.drain(..) {
-            delete_tts_file(&f);
-        }
-        if let Some((handle, file)) = st.tts_current.take() {
-            let _ = handle.stop();
-            delete_tts_file(&file);
-        }
-        self.resume_after_tts(&mut st);
+        self.state(guild).lock().await.clear_tts();
     }
 
     pub async fn tts_pending(&self, guild: GuildId) -> usize {

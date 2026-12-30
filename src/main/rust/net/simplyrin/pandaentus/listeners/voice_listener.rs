@@ -7,11 +7,16 @@
 use crate::app::App;
 use crate::utils::guildx;
 use crate::utils::util::{self, colors};
+use dashmap::DashMap;
 use serenity::all::*;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// JDA のイベントは 1 つずつ順番に処理されていた。チャンネルの作成・削除が重ならないよう、同じように順番に処理する
-static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// (サーバーごと。ほかのサーバーの処理は待たない)
+fn guild_lock(guild: GuildId) -> Arc<tokio::sync::Mutex<()>> {
+    static LOCKS: OnceLock<DashMap<GuildId, Arc<tokio::sync::Mutex<()>>>> = OnceLock::new();
+    LOCKS.get_or_init(Default::default).entry(guild).or_default().clone()
+}
 
 struct VoiceCh {
     id: ChannelId,
@@ -78,7 +83,8 @@ pub async fn on_voice_state_update(app: &Arc<App>, old: Option<VoiceState>, new:
     }
     let user = new.user_id;
     let is_bot = new.member.as_ref().map(|m| m.user.bot).unwrap_or_else(|| app.cache().guild(guild).map(|g| guildx::is_bot(&g, user)).unwrap_or(false));
-    let _guard = LOCK.lock().await;
+    let lock = guild_lock(guild);
+    let _guard = lock.lock().await;
     match (joined, left) {
         (Some(joined), Some(left)) => on_move(app, guild, user, is_bot, joined, left).await,
         (Some(joined), None) => on_join(app, guild, user, is_bot, joined).await,
@@ -95,7 +101,7 @@ async fn on_join(app: &Arc<App>, guild: GuildId, user: UserId, is_bot: bool, joi
     // プレイ中のゲームに合わせて、チャンネル名を変える
     let games = app.activity_games.get(&format!("{}-{}", guild.get(), user.get())).map(|g| g.clone());
     if let Some(games) = games.filter(|g| !g.is_empty()) {
-        app.vc_names.update(app, guild, user, Some(games)).await;
+        app.vc_names.update(app, guild, user, Some(games));
     }
     // 通話参加者専用チャンネル管理
     crate::commands::serveradmin::voice_only_chat_command::update_send_permission(app, guild, user, true).await;
@@ -118,7 +124,7 @@ async fn on_move(app: &Arc<App>, guild: GuildId, user: UserId, is_bot: bool, joi
     if is_bot {
         return;
     }
-    app.vc_names.update(app, guild, user, None).await;
+    app.vc_names.update(app, guild, user, None);
     app.vc_names.joined_channel.insert((guild.get(), user.get()), joined.get());
     let Some(category) = snapshot(app, guild) else { return };
     let has_member = category.channels.iter().any(|c| c.members.contains(&user));
@@ -151,7 +157,7 @@ async fn on_leave(app: &Arc<App>, guild: GuildId, user: UserId, is_bot: bool, le
     }
     // 通話参加者専用チャンネル管理
     crate::commands::serveradmin::voice_only_chat_command::update_send_permission(app, guild, user, false).await;
-    app.vc_names.update(app, guild, user, None).await;
+    app.vc_names.update(app, guild, user, None);
     app.vc_names.joined_channel.remove(&(guild.get(), user.get()));
     app.time_manager.quit(user.get());
     let Some(category) = snapshot(app, guild) else { return };

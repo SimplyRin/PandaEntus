@@ -97,9 +97,10 @@ jobs:
           retention-days: 1
 
   # 一部のプラットフォームのビルドが失敗しても、できたものだけを添付する
+  # 自動アップデートの対象になるので、master 以外ではリリースを作らない
   release:
     needs: [build, universal]
-    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    if: ${{ !cancelled() && needs.build.result != 'skipped' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

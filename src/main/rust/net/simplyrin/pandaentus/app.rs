@@ -153,6 +153,21 @@ impl App {
         let _ = self.songbird.remove(guild).await;
     }
 
+    /// 通話に Bot しかいなければ退出する。`!forceloop` が有効な間は残る。
+    pub async fn leave_if_alone(self: &Arc<Self>, guild: GuildId) {
+        if self.bot_voice_channel(guild).is_none() || self.voice_has_humans(guild) || self.music.is_force_loop(guild).await {
+            return;
+        }
+        tracing::info!("[{}] 通話に誰もいなくなったため、退出します", guild.get());
+        self.music.reset(guild).await;
+        crate::audio::update_voice_status(self, guild, None, crate::audio::TrackStatus::End).await;
+        // ステータスの更新を待つ間に、誰かが戻ってきたとき
+        if self.voice_has_humans(guild) {
+            return;
+        }
+        self.leave_voice(guild).await;
+    }
+
     pub fn command_names(&self, group: crate::classes::base_command::Group) -> Vec<Arc<dyn Command>> {
         self.commands.get().map(|v| v.iter().filter(|c| c.group() == group).cloned().collect()).unwrap_or_default()
     }

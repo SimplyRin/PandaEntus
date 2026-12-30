@@ -103,13 +103,22 @@ impl EventHandler for Handler {
 
     async fn voice_state_update(&self, _ctx: Context, old: Option<VoiceState>, new: VoiceState) {
         let app = &self.app;
-        if let Some(guild) = new.guild_id {
-            let left = old.as_ref().and_then(|o| o.channel_id);
-            if left != new.channel_id {
-                app.tts.on_voice_update(app, guild, left).await;
+        let guild = new.guild_id;
+        let left = old.as_ref().and_then(|o| o.channel_id);
+        let moved = left != new.channel_id;
+        if let Some(guild) = guild {
+            if new.channel_id.is_none() && new.user_id == app.bot_id() {
+                app.music.on_disconnected(app, guild).await;
             }
         }
         voice_listener::on_voice_state_update(app, old, new).await;
+        // 先に退出すると通話の終了処理が 2 回行われるので、voice_listener のあとに行う
+        if let Some(guild) = guild.filter(|_| moved) {
+            app.tts.on_voice_update(app, guild, left).await;
+            if left.is_some() && left == app.bot_voice_channel(guild) {
+                app.leave_if_alone(guild).await;
+            }
+        }
     }
 
     async fn reaction_add(&self, _ctx: Context, reaction: Reaction) {

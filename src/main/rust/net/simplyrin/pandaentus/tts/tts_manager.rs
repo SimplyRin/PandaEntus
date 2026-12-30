@@ -138,7 +138,7 @@ impl TtsManager {
         let _ = self.tx.try_send(Job { guild, text, voice });
     }
 
-    /// 通話から誰もいなくなったら、読み上げを終了する。
+    /// 通話から誰もいなくなったら、読み上げを終了する。(退出は [`App::leave_if_alone`] で行う)
     pub async fn on_voice_update(&self, app: &Arc<App>, guild: GuildId, channel_left: Option<ChannelId>) {
         if !self.sessions.contains_key(&guild) {
             return;
@@ -146,7 +146,8 @@ impl TtsManager {
         let Some(bot_channel) = app.bot_voice_channel(guild) else { return };
         if channel_left == Some(bot_channel) && !app.voice_has_humans(guild) {
             tracing::info!("[{}] 通話に誰もいなくなったため、読み上げを終了します", guild.get());
-            self.stop(app, guild).await;
+            self.remove_session(&app.data, guild);
+            app.music.tts_clear(guild).await;
         }
     }
 

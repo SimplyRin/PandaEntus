@@ -36,5 +36,7 @@ impl Command for ForceLoop {
             }
         };
         ctx.say_embed(embed).await;
+        // 無効にしたときに通話に誰もいなければ、退出する
+        ctx.app.leave_if_alone(ctx.guild_id).await;
     }
 }
