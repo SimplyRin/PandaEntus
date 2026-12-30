@@ -9,6 +9,8 @@ cargo build --release
 `target/release/pandaentus` を Bot 用のフォルダに置いて起動します。初回起動で作られる `config.yml` に `Token` と `BotOwnerList` を設定して、もう一度起動してください。
 Linux (x86_64) 用の実行ファイルは、GitHub Releases にもあります。
 
+Java (17 以降) があれば、GitHub Releases の `PandaEntus-1.3-jar-with-dependencies.jar` を `java -jar` で起動することもできます。自分で Jar を作るときは `./build-jar.sh` を実行します。
+
 `!ps` (読み上げ) には Open JTalk、`!ocr` には Tesseract が必要です。
 
 # Command

@@ -1,0 +1,69 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>net.simplyrin.panda</groupId>
+  <artifactId>PandaEntus</artifactId>
+  <version>1.3</version>
+  <packaging>jar</packaging>
+
+  <name>PandaEntus</name>
+
+  <!--
+    Rust 版を起動する Jar を作る。Jar の中身は、起動するための小さな Java のプログラムと、
+    natives.dir に置いた各 OS・CPU 用の実行ファイル (pandaentus-<OS>-<CPU> と、その .sha256)。
+    作り方は build-jar.sh を参照。
+  -->
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>17</maven.compiler.release>
+    <natives.dir>${project.basedir}/target/natives</natives.dir>
+  </properties>
+
+  <build>
+    <!-- target/ は cargo も使うので、mvn clean で Rust のビルドまで消えないように分ける -->
+    <directory>${project.basedir}/target/jar</directory>
+    <resources>
+      <resource>
+        <directory>${natives.dir}</directory>
+        <targetPath>natives</targetPath>
+        <includes>
+          <include>pandaentus-*</include>
+        </includes>
+        <excludes>
+          <exclude>pandaentus-macos-universal*</exclude>
+        </excludes>
+      </resource>
+    </resources>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.16.0</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-assembly-plugin</artifactId>
+        <version>3.7.1</version>
+        <configuration>
+          <descriptorRefs>
+            <descriptorRef>jar-with-dependencies</descriptorRef>
+          </descriptorRefs>
+          <archive>
+            <manifest>
+              <mainClass>net.simplyrin.pandaentus.PandaEntus</mainClass>
+            </manifest>
+          </archive>
+        </configuration>
+        <executions>
+          <execution>
+            <id>make-assembly</id>
+            <phase>package</phase>
+            <goals>
+              <goal>single</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

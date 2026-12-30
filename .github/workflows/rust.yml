@@ -37,10 +37,11 @@ jobs:
         with:
           key: ${{ matrix.asset }}
 
-      # songbird の音声コーデック (Opus) をビルドするのに必要
+      # cmake: songbird の音声コーデック (Opus) をビルドするのに必要
+      # libssl-dev, pkg-config: Discord との通信 (native-tls) で OpenSSL を使うのに必要
       - name: Install build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y cmake
+        run: sudo apt-get update && sudo apt-get install -y cmake libssl-dev pkg-config
 
       - name: Set outputs
         shell: bash
@@ -101,6 +102,8 @@ jobs:
     if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           pattern: dist-*
@@ -109,6 +112,19 @@ jobs:
 
       - name: Set outputs
         run: echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + BUILD_NUMBER_OFFSET))" >> $GITHUB_ENV
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # 全ての OS・CPU 用の実行ファイルを入れた、起動用の Jar を作る
+      - name: Build jar
+        run: |
+          mkdir -p target/natives
+          cp dist/pandaentus-* target/natives/
+          mvn -B -q package
+          cp target/jar/PandaEntus-1.3-jar-with-dependencies.jar dist/
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
